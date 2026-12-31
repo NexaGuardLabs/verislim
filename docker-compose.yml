@@ -1,0 +1,17 @@
+services:
+  verislim:
+    build: .
+    container_name: verislim
+    restart: unless-stopped
+    ports:
+      - "3460:3460"
+    environment:
+      PORT: "3460"
+      VERISLIM_DB_PATH: "/data/verislim.db"
+      VERISLIM_API_KEY: "${VERISLIM_API_KEY:-}"
+      REDACT_PII: "${REDACT_PII:-false}"
+    volumes:
+      - verislim_data:/data
+
+volumes:
+  verislim_data:

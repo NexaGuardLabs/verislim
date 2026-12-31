@@ -1,0 +1,40 @@
+name: VeriSlim CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [20, 22]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck and run test suite
+        run: npm run verify
+
+      - name: Build distribution
+        run: npm run build
+
+      - name: Publish live benchmark to Job Summary
+        if: matrix.node-version == 22
+        run: |
+          echo "### VeriSlim Token-Savings Benchmark (Node 22)" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          npm run benchmark --silent >> "$GITHUB_STEP_SUMMARY"
