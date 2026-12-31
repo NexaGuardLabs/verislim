@@ -9,6 +9,20 @@
   "bin": {
     "verislim": "./dist/cli.js"
   },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md",
+    "SKILL.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NexaGuardLabs/verislim.git"
+  },
+  "bugs": {
+    "url": "https://github.com/NexaGuardLabs/verislim/issues"
+  },
+  "homepage": "https://github.com/NexaGuardLabs/verislim#readme",
   "engines": {
     "node": ">=20.0.0"
   },

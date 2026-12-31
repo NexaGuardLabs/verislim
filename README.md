@@ -40,30 +40,61 @@ Generated via `npm run benchmark`:
 
 ---
 
-## Quick Start
+## Quick Start (Zero-Clone `npx`)
+
+Run VeriSlim instantly without cloning:
 
 ```bash
-git clone https://github.com/payyogi13/verislim.git
+# Start the stdio MCP server (7 tools)
+npx -y verislim mcp
+
+# Start the REST API server (default PORT=3460)
+npx -y verislim serve
+
+# Run any noisy shell command through VeriSlim's CLI filter
+npx -y verislim run -- npm test
+
+# View cumulative token and USD savings
+npx -y verislim stats
+```
+
+### 1-Click MCP Configuration
+
+**Antigravity / Claude Desktop / Cursor (`mcp_config.json` / `claude_desktop_config.json` / `.cursor/mcp.json`):**
+
+```json
+{
+  "mcpServers": {
+    "verislim": {
+      "command": "npx",
+      "args": ["-y", "verislim", "mcp"]
+    }
+  }
+}
+```
+
+**VS Code (`.vscode/mcp.json`):**
+
+```json
+{
+  "servers": {
+    "verislim": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "verislim", "mcp"]
+    }
+  }
+}
+```
+
+### From Source
+
+```bash
+git clone https://github.com/NexaGuardLabs/verislim.git
 cd verislim
 npm install
 npm run verify
 npm run build
-```
-
-### CLI Commands
-
-```bash
-# Start the REST API server (default PORT=3460)
-node dist/cli.js serve
-
-# Start the stdio MCP server (7 tools)
-node dist/cli.js mcp
-
-# Run any noisy shell command through VeriSlim's CLI filter
-node dist/cli.js run -- npm test
-
-# View cumulative token and USD savings
-node dist/cli.js stats
 ```
 
 ### REST API Endpoints (`PORT=3460`)
@@ -84,7 +115,7 @@ Set `VERISLIM_API_KEY` in `.env` to require `Authorization: Bearer <token>` on a
 
 ### MCP Server Configuration
 
-Add VeriSlim to your MCP client (Antigravity, Claude Code, Cursor, etc.):
+Add VeriSlim to your MCP client (or use the `npx` config above):
 
 ```json
 {
@@ -141,3 +172,11 @@ Use the included release scripts to verify, build, tag `v1.0.0`, push `main`, an
 ## License
 
 Licensed under the [MIT License](LICENSE) — Copyright (c) 2026 Yogesh Pardhi / NexaGuard Labs.
+
+---
+
+## Part of the NexaGuard Labs AI Suite
+
+- **[VeriSlim](https://github.com/NexaGuardLabs/verislim)** — Cut 40%–75% of AI agent token spend (CLI filter, SQLite sandbox, TOON encoder, MCP + REST).
+- **[VeriMem](https://github.com/NexaGuardLabs/verimem)** — \$0/mo single-file SQLite universal AI memory layer (MCP + REST + WhatsApp ready).
+- **[VeriSkills](https://github.com/NexaGuardLabs/VeriSkills)** — 10 hard-gated `SKILL.md` engineering, debugging, UI-audit, and token-saving skills.
