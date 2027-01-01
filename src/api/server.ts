@@ -66,7 +66,7 @@ export function createServer(customDb?: Database.Database): express.Express {
     res.json({
       status: "ok",
       service: "verislim",
-      version: "1.0.0",
+      version: "1.0.1",
       node: process.versions.node,
     });
   });

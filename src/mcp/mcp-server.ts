@@ -11,7 +11,7 @@ import { encodeToon } from "../core/toon-encoder.js";
 export function createMcpServer(): McpServer {
   const server = new McpServer({
     name: "verislim",
-    version: "1.0.0",
+    version: "1.0.1",
   });
 
   server.tool(

@@ -1,6 +1,6 @@
 {
   "name": "verislim",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "All-in-one AI Token-Saving Proxy, Context Sandbox, TOON Encoder, and Contract-Verified Memory Engine",
   "license": "MIT",
   "author": "Yogesh Pardhi (NexaGuard Labs) <yogeshpardhi13@gmail.com>",
@@ -24,7 +24,7 @@
   },
   "homepage": "https://github.com/NexaGuardLabs/verislim#readme",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.12.0"
   },
   "scripts": {
     "dev": "tsx watch src/api/server.ts",
@@ -41,7 +41,7 @@
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "helmet": "^8.1.0",
-    "zod": "^3.24.2"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",
@@ -53,6 +53,6 @@
     "supertest": "^7.0.0",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2",
-    "vitest": "^3.0.9"
+    "vitest": "^5.1.2"
   }
 }

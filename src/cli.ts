@@ -23,7 +23,7 @@ import { getSavingsReport, recordSavings } from "./core/token-meter.js";
 import { startMcpServer } from "./mcp/mcp-server.js";
 
 function printUsage(): void {
-  console.log(`VeriSlim v1.0.0 — AI Token-Saving Proxy & Context Engine
+  console.log(`VeriSlim v1.0.1 — AI Token-Saving Proxy & Context Engine
 
 Usage:
   verislim serve                 Start REST API server (default PORT=3460)
