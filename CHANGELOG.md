@@ -2,6 +2,19 @@
 
 All notable changes to **VeriSlim** will be documented in this file.
 
+## [1.0.1] - 2027-01-01
+
+### Security & Breaking Changes
+- **Loopback-First Binding**: The REST server now binds to `127.0.0.1` by default (`HOST` env var) and refuses to bind to any non-loopback host without `VERISLIM_API_KEY` configured.
+- **Docker Requires API Key**: `Dockerfile` now sets `HOST=0.0.0.0` internally, and `docker-compose.yml` publishes `127.0.0.1:3460:3460` and requires `VERISLIM_API_KEY` to be set.
+- **Opt-In CORS & Constant-Time Auth**: Cross-origin browser access is disabled unless `CORS_ORIGIN` is set; Bearer tokens are compared in constant time via SHA-256 + `timingSafeEqual`.
+
+### Added
+- **`verislim stats --json`**: Added JSON output flag for programmatic savings reporting (PR #4).
+
+### Changed
+- **Dependencies & Runtime**: Bumped `engines.node` to `>=22.12.0` (CI `[22, 24]`), upgraded `zod` to `^4.6.7`, and upgraded `vitest` to `^5.1.2`.
+
 ## [1.0.0] - 2026-12-31
 
 ### Added

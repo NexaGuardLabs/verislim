@@ -4,10 +4,12 @@ import { spawnSync } from "node:child_process";
 
 function checkNodeVersion(): void {
   const versionStr = process.versions.node;
-  const major = Number(versionStr.split(".")[0] ?? "0");
-  if (major < 20) {
+  const parts = versionStr.split(".");
+  const major = Number(parts[0] ?? "0");
+  const minor = Number(parts[1] ?? "0");
+  if (major < 22 || (major === 22 && minor < 12)) {
     console.error(
-      `[VeriSlim] Error: Node.js >= 20.0.0 is required (detected v${versionStr}).\n` +
+      `[VeriSlim] Error: Node.js >= 22.12.0 is required (detected v${versionStr}).\n` +
         `Please upgrade Node.js from https://nodejs.org/ and try again.`,
     );
     process.exit(1);
@@ -23,7 +25,7 @@ import { getSavingsReport, recordSavings } from "./core/token-meter.js";
 import { startMcpServer } from "./mcp/mcp-server.js";
 
 function printUsage(): void {
-  console.log(`VeriSlim v1.0.0 — AI Token-Saving Proxy & Context Engine
+  console.log(`VeriSlim v1.0.1 — AI Token-Saving Proxy & Context Engine
 
 Usage:
   verislim serve                 Start REST API server (default PORT=3460)
