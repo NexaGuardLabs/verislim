@@ -21,7 +21,7 @@ if (-not (Test-Path ".git")) {
 git add -A
 $status = git status --porcelain
 if ($status) {
-  git commit -m "chore: release VeriSlim v1.0.0"
+  git commit -m "chore: prepare VeriSlim release"
 }
 
 $remotes = git remote
@@ -31,18 +31,26 @@ if ($remotes -contains "origin") {
   git remote add origin $RepoUrl
 }
 
-Write-Host "==> Pushing main and v1.0.0 tag..." -ForegroundColor Cyan
+# Read the current version straight from package.json so the tag always
+# matches what npm publish will use (bump "version" there, never here).
+$version = (Get-Content "package.json" -Raw | ConvertFrom-Json).version
+if ([string]::IsNullOrWhiteSpace($version)) { throw "Could not read version from package.json" }
+
+Write-Host "==> Pushing main and v$version tag..." -ForegroundColor Cyan
 git push -u origin main
 
-$existingTag = git tag -l "v1.0.0"
+$tagName = "v$version"
+$existingTag = git tag -l $tagName
 if (-not $existingTag) {
-  git tag -a "v1.0.0" -m "VeriSlim v1.0.0"
+  git tag -a $tagName -m "VeriSlim v$version"
 }
-git push origin "v1.0.0"
+git push origin $tagName
 
 if (Get-Command gh -ErrorAction SilentlyContinue) {
   Write-Host "==> Publishing GitHub Release via gh..." -ForegroundColor Cyan
-  gh release create "v1.0.0" --title "VeriSlim v1.0.0" --notes-file "RELEASE_NOTES_v1.0.0.md"
+  $notesFile = "RELEASE_NOTES_v$version.md"
+  if (-not (Test-Path $notesFile)) { $notesFile = "RELEASE_NOTES_v1.0.0.md" }
+  gh release create $tagName --title "VeriSlim v$version" --notes-file $notesFile
 } else {
   Write-Host "gh CLI not found; skipping GitHub Release creation." -ForegroundColor Yellow
 }

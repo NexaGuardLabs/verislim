@@ -19,7 +19,7 @@ fi
 
 git add -A
 if ! git diff --cached --quiet; then
-  git commit -m "chore: release VeriSlim v1.0.0"
+  git commit -m "chore: prepare VeriSlim release"
 fi
 
 if git remote | grep -q "^origin$"; then
@@ -28,17 +28,30 @@ else
   git remote add origin "$REPO_URL"
 fi
 
-echo "==> Pushing main and v1.0.0 tag..."
+# Read the current version straight from package.json so the tag always
+# matches what npm publish will use (bump "version" there, never here).
+VERSION="$(node -p "require('./package.json').version")"
+if [[ -z "$VERSION" ]]; then
+  echo "ERROR: could not read version from package.json"
+  exit 1
+fi
+
+echo "==> Pushing main and v$VERSION tag..."
 git push -u origin main
 
-if ! git tag -l "v1.0.0" | grep -q "v1.0.0"; then
-  git tag -a "v1.0.0" -m "VeriSlim v1.0.0"
+TAG="v$VERSION"
+if ! git tag -l "$TAG" | grep -q "$TAG"; then
+  git tag -a "$TAG" -m "VeriSlim v$VERSION"
 fi
-git push origin "v1.0.0"
+git push origin "$TAG"
 
 if command -v gh >/dev/null 2>&1; then
   echo "==> Publishing GitHub Release via gh..."
-  gh release create "v1.0.0" --title "VeriSlim v1.0.0" --notes-file "RELEASE_NOTES_v1.0.0.md"
+  NOTES="RELEASE_NOTES_$TAG.md"
+  if [[ ! -f "$NOTES" ]]; then
+    NOTES="RELEASE_NOTES_v1.0.0.md"
+  fi
+  gh release create "$TAG" --title "VeriSlim v$VERSION" --notes-file "$NOTES"
 else
   echo "gh CLI not found; skipping GitHub Release creation."
 fi
