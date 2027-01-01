@@ -56,6 +56,7 @@ npx -y verislim run -- npm test
 
 # View cumulative token and USD savings
 npx -y verislim stats
+npx -y verislim stats --json
 ```
 
 ### 1-Click MCP Configuration

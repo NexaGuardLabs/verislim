@@ -29,7 +29,7 @@ Usage:
   verislim serve                 Start REST API server (default PORT=3460)
   verislim mcp                   Start stdio MCP server
   verislim run -- <command>      Execute command, filter noisy output, log savings
-  verislim stats                 Print total tokens and USD saved`);
+  verislim stats [--json]        Print total tokens and USD saved`);
 }
 
 async function main(): Promise<void> {
@@ -53,6 +53,11 @@ async function main(): Promise<void> {
 
   if (cmd === "stats") {
     const report = getSavingsReport();
+    if (args.includes("--json")) {
+      console.log(JSON.stringify(report));
+      closeDefaultDb();
+      return;
+    }
     console.log(`VeriSlim Savings Report`);
     console.log(`-----------------------`);
     console.log(`Calls:         ${report.totalCalls}`);
