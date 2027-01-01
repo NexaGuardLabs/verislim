@@ -13,6 +13,8 @@ RUN npm run build && npm prune --omit=dev
 
 ENV NODE_ENV=production
 ENV PORT=3460
+# Listen inside the container; VERISLIM_API_KEY is then required
+ENV HOST=0.0.0.0
 ENV VERISLIM_DB_PATH=/data/verislim.db
 
 VOLUME ["/data"]

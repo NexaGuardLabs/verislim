@@ -1,6 +1,7 @@
 import "dotenv/config";
 import type Database from "better-sqlite3";
 import cors from "cors";
+import { createHash, timingSafeEqual } from "node:crypto";
 import express, { type NextFunction, type Request, type Response } from "express";
 import helmet from "helmet";
 import type { Server } from "node:http";
@@ -20,8 +21,19 @@ import { querySandbox, storeInSandbox } from "../core/sandbox-store.js";
 import { estimateTokens, getSavingsReport, recordSavings } from "../core/token-meter.js";
 import { encodeToon } from "../core/toon-encoder.js";
 
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "::1", "localhost"]);
+const digest = (value: string) => createHash("sha256").update(value).digest();
+
+export function resolveBindHost(env: Record<string, string | undefined> = process.env): string {
+  const host = env["HOST"]?.trim() || "127.0.0.1";
+  if (!LOOPBACK_HOSTS.has(host) && !env["VERISLIM_API_KEY"]?.trim()) {
+    throw new Error(`Refusing to bind to ${host} without VERISLIM_API_KEY configured`);
+  }
+  return host;
+}
+
 function bearerAuthMiddleware(req: Request, res: Response, next: NextFunction): void {
-  const apiKey = process.env.VERISLIM_API_KEY;
+  const apiKey = process.env.VERISLIM_API_KEY?.trim();
   if (!apiKey) {
     next();
     return;
@@ -34,7 +46,7 @@ function bearerAuthMiddleware(req: Request, res: Response, next: NextFunction): 
   }
 
   const token = header.slice("Bearer ".length).trim();
-  if (token !== apiKey) {
+  if (!timingSafeEqual(digest(token), digest(apiKey))) {
     res.status(403).json({ error: "Invalid API key" });
     return;
   }
@@ -44,7 +56,10 @@ function bearerAuthMiddleware(req: Request, res: Response, next: NextFunction): 
 export function createServer(customDb?: Database.Database): express.Express {
   const app = express();
   app.use(helmet());
-  app.use(cors());
+  const corsOrigin = process.env.CORS_ORIGIN?.trim();
+  if (corsOrigin) {
+    app.use(cors({ origin: corsOrigin }));
+  }
   app.use(express.json({ limit: "5mb" }));
 
   app.get("/health", (_req, res) => {
@@ -161,9 +176,10 @@ export function createServer(customDb?: Database.Database): express.Express {
 }
 
 export function startServer(port = Number(process.env.PORT ?? 3460)): Server {
+  const host = resolveBindHost();
   const app = createServer();
-  return app.listen(port, () => {
-    console.log(`VeriSlim REST API listening on http://localhost:${port}`);
+  return app.listen(port, host, () => {
+    console.log(`VeriSlim REST API listening on ${host}:${port}`);
   });
 }
 
