@@ -32,6 +32,7 @@
     "start": "node dist/cli.js serve",
     "mcp": "node dist/cli.js mcp",
     "verify": "tsc --noEmit && vitest run",
+    "prepublishOnly": "npm run verify && npm run build",
     "benchmark": "tsx scripts/benchmark.ts"
   },
   "dependencies": {

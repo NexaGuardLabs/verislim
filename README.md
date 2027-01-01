@@ -35,7 +35,7 @@ Generated via `npm run benchmark`:
 
 ## Prerequisites
 
-- **Node.js `>= 20.0.0`** (enforced at startup in `src/cli.ts`)
+- **Node.js `>= 22.12.0`** (enforced at startup in `src/cli.ts`)
 - **npm** (or Docker / PM2 for containerized or daemonized hosting)
 
 ---
