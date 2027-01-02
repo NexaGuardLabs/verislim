@@ -1,12 +1,23 @@
 import type Database from "better-sqlite3";
 import crypto from "node:crypto";
 import { getDb } from "./db.js";
+import { SystemClock, type Clock, type PiiRedactor } from "./env.js";
 import { estimateTokens } from "./token-meter.js";
 import type {
   CheckpointSaveInputType,
   MemoryRecallInputType,
   MemorySaveInputType,
 } from "../contracts/schemas.js";
+
+const DEFAULT_CLOCK = new SystemClock();
+
+export class RegexPiiRedactor implements PiiRedactor {
+  redact(text: string): string {
+    return redactPii(text);
+  }
+}
+
+const DEFAULT_REDACTOR = new RegexPiiRedactor();
 
 export interface MemorySaveResult {
   id: string;
@@ -54,8 +65,8 @@ export function redactPii(text: string): string {
     .replace(/\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b/g, "[REDACTED_PHONE]");
 }
 
-function purgeExpiredMemories(db: Database.Database): void {
-  const now = Date.now();
+function purgeExpiredMemories(db: Database.Database, clock: Clock = DEFAULT_CLOCK): void {
+  const now = clock.now();
   const expired = db
     .prepare("SELECT id FROM memories WHERE expires_at IS NOT NULL AND expires_at <= ?")
     .all(now) as { id: string }[];
@@ -76,17 +87,19 @@ function purgeExpiredMemories(db: Database.Database): void {
 export function saveMemory(
   input: MemorySaveInputType,
   customDb?: Database.Database,
-  options?: { redactPii?: boolean },
+  options?: { redactPii?: boolean; clock?: Clock; redactor?: PiiRedactor },
 ): MemorySaveResult {
   const db = getDb(customDb);
-  purgeExpiredMemories(db);
+  const clock = options?.clock ?? DEFAULT_CLOCK;
+  const redactor = options?.redactor ?? DEFAULT_REDACTOR;
+  purgeExpiredMemories(db, clock);
 
   const shouldRedact = options?.redactPii ?? process.env.REDACT_PII === "true";
-  const finalContent = shouldRedact ? redactPii(input.content) : input.content;
+  const finalContent = shouldRedact ? redactor.redact(input.content) : input.content;
   const contentHash = crypto.createHash("sha256").update(finalContent).digest("hex");
   const tagsJson = JSON.stringify(input.tags);
   const tokens = estimateTokens(finalContent);
-  const now = Date.now();
+  const now = clock.now();
   const expiresAt = input.ttlSeconds !== undefined ? now + input.ttlSeconds * 1000 : null;
 
   const existing = db
@@ -161,9 +174,11 @@ function formatMemoryLine(item: MemoryItem, format: "toon" | "compact"): string 
 export function recallMemory(
   input: MemoryRecallInputType,
   customDb?: Database.Database,
+  options?: { clock?: Clock },
 ): MemoryRecallResult {
   const db = getDb(customDb);
-  purgeExpiredMemories(db);
+  const clock = options?.clock ?? DEFAULT_CLOCK;
+  purgeExpiredMemories(db, clock);
 
   type RawMemoryRow = {
     id: string;

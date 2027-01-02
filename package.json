@@ -31,7 +31,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/cli.js serve",
     "mcp": "node dist/cli.js mcp",
-    "verify": "tsc --noEmit && vitest run",
+    "verify": "tsc --noEmit && vitest run && npm run build && node dist/cli.js --help",
     "prepublishOnly": "npm run verify && npm run build",
     "benchmark": "tsx scripts/benchmark.ts"
   },
