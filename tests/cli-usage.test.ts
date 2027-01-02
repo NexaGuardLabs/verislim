@@ -1,4 +1,7 @@
 import { spawnSync } from "node:child_process";
+import { rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, it } from "vitest";
 
 function cli(...args: string[]) {
@@ -25,16 +28,25 @@ it("prints usage when asked for --help", () => {
 }, 15000);
 
 it("run filters noisy output, keeps error lines, and reports a savings line", () => {
-  // Child script has no spaces so `verislim run` (which joins args through a
-  // shell) does not split it. It emits many INFO lines plus one ERROR line.
-  const child =
-    "console.log('INFO_line_1'),console.log('INFO_line_2'),console.log('INFO_line_3')," +
-    "console.log('INFO_line_4'),console.log('INFO_line_5'),console.log('INFO_line_6')," +
-    "console.log('INFO_line_7'),console.log('INFO_line_8'),console.error('ERROR:something_failed')";
-  const out = cli("run", "--", "node", "-e", child);
-  // The savings report is printed to stderr by the `run` command.
-  expect(out).toContain("[VeriSlim]");
-  expect(out).toContain("tokens");
-  // The filtered output keeps the error line (error lines are preserved).
-  expect(out).toContain("ERROR:something_failed");
+  // Use a temp .mjs file so `verislim run` (which joins args and passes them to
+  // the platform shell) doesn't hit /bin/sh syntax errors on unquoted parens.
+  const scriptPath = join(tmpdir(), `verislim-cli-test-${process.pid}.mjs`);
+  writeFileSync(
+    scriptPath,
+    [
+      "for (let i = 1; i <= 8; i++) console.log(`INFO_line_${i}`);",
+      "console.error('ERROR:something_failed');",
+    ].join("\n"),
+    "utf8",
+  );
+  try {
+    const out = cli("run", "--", "node", scriptPath);
+    // The savings report is printed to stderr by the `run` command.
+    expect(out).toContain("[VeriSlim]");
+    expect(out).toContain("tokens");
+    // The filtered output keeps the error line (error lines are preserved).
+    expect(out).toContain("ERROR:something_failed");
+  } finally {
+    rmSync(scriptPath, { force: true });
+  }
 }, 30000);
