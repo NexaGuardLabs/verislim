@@ -8,7 +8,17 @@ export interface CliFilterResult {
   savedTokens: number;
   rawLines: number;
   slimLines: number;
+  truncated: boolean;
+  omittedMatches: number;
 }
+
+export interface CliFilterOptions {
+  maxLines?: number;
+  maxChars?: number;
+  contextLines?: number;
+}
+
+const ERROR_WARN_REGEX = /\b(error|err|fail|failed|failure|warn|warning|fatal|exception|panic)\b/i;
 
 // Matches CSI, OSC, and simple 2-byte ESC ANSI sequences
 const ANSI_REGEX =
@@ -90,34 +100,129 @@ function collapseConsecutiveDuplicates(lines: string[]): string[] {
   return out;
 }
 
-function truncateMiddle(lines: string[], maxLines: number): string[] {
-  if (lines.length <= maxLines) return lines;
+function truncateMiddle(
+  lines: string[],
+  maxLines: number,
+  contextLines = 1,
+): { lines: string[]; omittedMatches: number; truncated: boolean } {
+  if (lines.length <= maxLines) {
+    return { lines, omittedMatches: 0, truncated: false };
+  }
   if (maxLines <= 1) {
-    return lines.slice(-1);
+    const omittedMatches = lines.slice(0, -1).filter((l) => ERROR_WARN_REGEX.test(l)).length;
+    return { lines: lines.slice(-1), omittedMatches, truncated: true };
   }
   if (maxLines === 2) {
-    return [lines[0] ?? "", lines[lines.length - 1] ?? ""];
+    const omittedMatches = lines.slice(1, -1).filter((l) => ERROR_WARN_REGEX.test(l)).length;
+    return {
+      lines: [lines[0] ?? "", lines[lines.length - 1] ?? ""],
+      omittedMatches,
+      truncated: true,
+    };
   }
 
-  const available = maxLines - 1; // reserve 1 line for omission marker
-  const headCount = Math.max(1, Math.ceil(available * 0.55));
-  const tailCount = Math.max(1, available - headCount);
-  const omittedCount = lines.length - headCount - tailCount;
+  const headCount = Math.max(1, Math.floor(maxLines * 0.35));
+  const tailCount = Math.max(1, Math.floor(maxLines * 0.25));
+  const midStart = headCount;
+  const midEnd = lines.length - tailCount;
 
-  if (omittedCount <= 0) return lines;
+  if (midEnd <= midStart) {
+    return { lines, omittedMatches: 0, truncated: false };
+  }
 
-  return [
-    ...lines.slice(0, headCount),
-    `... [${omittedCount} lines omitted] ...`,
-    ...lines.slice(lines.length - tailCount),
-  ];
+  // Reserve up to 3 lines for omission markers (before, between, and after kept windows).
+  const middleBudget = Math.max(0, maxLines - headCount - tailCount - 3);
+  const matchIndices: number[] = [];
+  for (let i = midStart; i < midEnd; i += 1) {
+    if (ERROR_WARN_REGEX.test(lines[i] ?? "")) {
+      matchIndices.push(i);
+    }
+  }
+
+  const keptSet = new Set<number>();
+  let includedMatches = 0;
+
+  for (const idx of matchIndices) {
+    const winStart = Math.max(midStart, idx - contextLines);
+    const winEnd = Math.min(midEnd - 1, idx + contextLines);
+    let newLinesNeeded = 0;
+    for (let j = winStart; j <= winEnd; j += 1) {
+      if (!keptSet.has(j)) newLinesNeeded += 1;
+    }
+    if (keptSet.size + newLinesNeeded <= middleBudget) {
+      for (let j = winStart; j <= winEnd; j += 1) {
+        keptSet.add(j);
+      }
+      includedMatches += 1;
+    } else if (keptSet.size + 1 <= middleBudget && !keptSet.has(idx)) {
+      // If context doesn't fit, try keeping just the matching line itself.
+      keptSet.add(idx);
+      includedMatches += 1;
+    }
+  }
+
+  const omittedMatches = matchIndices.length - includedMatches;
+  const keptSorted = Array.from(keptSet).sort((a, b) => a - b);
+
+  const out: string[] = [...lines.slice(0, headCount)];
+  if (keptSorted.length === 0) {
+    const omittedCount = midEnd - midStart;
+    const matchNote = omittedMatches > 0 ? `; ${omittedMatches} error/warn matches omitted` : "";
+    out.push(`... [${omittedCount} lines omitted${matchNote}] ...`);
+  } else {
+    let cursor = midStart;
+    for (const idx of keptSorted) {
+      if (idx > cursor) {
+        const gap = idx - cursor;
+        out.push(`... [${gap} lines omitted] ...`);
+      }
+      out.push(lines[idx] ?? "");
+      cursor = idx + 1;
+    }
+    if (cursor < midEnd) {
+      const gap = midEnd - cursor;
+      const matchNote = omittedMatches > 0 ? `; ${omittedMatches} error/warn matches omitted` : "";
+      out.push(`... [${gap} lines omitted${matchNote}] ...`);
+    }
+  }
+  out.push(...lines.slice(midEnd));
+
+  // Guarantee total lines never exceed maxLines even if multiple disjoint gaps occurred.
+  while (out.length > maxLines) {
+    const firstMarkerIdx = out.findIndex((l) => l.startsWith("... [") && l.endsWith("] ..."));
+    if (firstMarkerIdx >= 0 && out.length > maxLines) {
+      // Remove the last non-marker line before tail if needed, or merge adjacent markers
+      const nonErrorMidIdx = out.findIndex(
+        (l, idx) =>
+          idx >= headCount &&
+          idx < out.length - tailCount &&
+          !l.startsWith("... [") &&
+          !ERROR_WARN_REGEX.test(l),
+      );
+      if (nonErrorMidIdx >= 0) {
+        out.splice(nonErrorMidIdx, 1);
+      } else {
+        out.splice(headCount, 1);
+      }
+    } else {
+      out.splice(headCount, 1);
+    }
+  }
+
+  return { lines: out, omittedMatches, truncated: true };
 }
 
 export function filterCliOutput(
   command: string,
   rawOutput: string,
-  maxLines = 40,
+  maxLinesOrOptions: number | CliFilterOptions = 40,
 ): CliFilterResult {
+  const opts: CliFilterOptions =
+    typeof maxLinesOrOptions === "number" ? { maxLines: maxLinesOrOptions } : maxLinesOrOptions;
+  const maxLines = opts.maxLines ?? 40;
+  const maxChars = opts.maxChars ?? 16_000;
+  const contextLines = opts.contextLines ?? 1;
+
   const rawTokens = estimateTokens(rawOutput);
   const rawLinesList = rawOutput.split(/\r?\n/);
 
@@ -132,9 +237,17 @@ export function filterCliOutput(
 
   lines = collapseNodeModulesFrames(lines);
   lines = collapseConsecutiveDuplicates(lines);
-  lines = truncateMiddle(lines, maxLines);
+  const truncRes = truncateMiddle(lines, maxLines, contextLines);
+  lines = truncRes.lines;
+  let truncated = truncRes.truncated;
 
   let slimOutput = lines.join("\n");
+  if (slimOutput.length > maxChars) {
+    const half = Math.max(200, Math.floor((maxChars - 64) / 2));
+    slimOutput = `${slimOutput.slice(0, half)}\n... [truncated to ${maxChars} chars] ...\n${slimOutput.slice(-half)}`;
+    truncated = true;
+  }
+
   let slimTokens = estimateTokens(slimOutput);
 
   // Hard invariant: filtered output never exceeds raw token count
@@ -158,5 +271,7 @@ export function filterCliOutput(
     savedTokens: Math.max(0, rawTokens - slimTokens),
     rawLines: rawLinesList.length,
     slimLines,
+    truncated,
+    omittedMatches: truncRes.omittedMatches,
   };
 }
