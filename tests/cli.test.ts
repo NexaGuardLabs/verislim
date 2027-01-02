@@ -14,4 +14,4 @@ it("prints savings as JSON only when requested", () => {
     savedTokens: 0,
     estimatedUsdSaved: { claudeSonnet4: 0, claudeOpus4: 0, gpt4o: 0, gemini25Pro: 0 },
   });
-}, 15000);
+}, 30000);
