@@ -150,7 +150,7 @@ pm2 start ecosystem.config.cjs
 
 ## Deploying to GitHub
 
-Use the included release scripts to verify, build, commit, tag `v1.0.1`, push `main`, and publish the GitHub Release:
+Use the included release scripts to verify, build, commit, tag `v1.0.2`, push `main`, and publish the GitHub Release:
 
 ```powershell
 # Windows PowerShell

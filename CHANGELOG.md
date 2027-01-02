@@ -2,6 +2,17 @@
 
 All notable changes to **VeriSlim** will be documented in this file.
 
+## [1.0.2] - 2027-01-02
+
+### Fixed
+- **`verislim run` Cross-Platform Execution**: Multi-argument commands on POSIX now bypass the shell via `spawnSync(file, args)` so scripts with spaces and brackets do not trigger `/bin/sh` syntax errors; Windows preserves `shell: true` with per-argument quoting (`quoteWinArg`) so `.cmd` shims like `npm` and quoted arguments both work; reports `proc.error` when spawning fails.
+- **Release Scripts**: `scripts/deploy-github.ps1` and `scripts/deploy-github.sh` now read the version from `package.json` instead of hard-coding `v1.0.0`.
+
+### Added
+- **Offline Ollama Streaming Benchmark**: Added `scripts/benchmark-ollama.ts` benchmarking NDJSON delta reconstruction and TOON savings (PR #7, thanks `@Ankitkumar1141`).
+- **Cross-Platform CI & Tests**: Expanded CI matrix to `ubuntu-latest`, `windows-latest`, and `macos-latest` × Node `22`/`24` with `fail-fast: false`, and added `tests/cli-usage.test.ts`.
+- **Documentation**: Added README `Limits` note and documented security defaults in `SECURITY.md`.
+
 ## [1.0.1] - 2027-01-01
 
 ### Security & Breaking Changes
