@@ -33,6 +33,15 @@ Generated via `npm run benchmark`:
 
 ---
 
+## Limits
+
+- The runtime token meter (`estimateTokens`) is a fast heuristic (~4 chars/token + punctuation adjustment); `npm run benchmark` uses `js-tiktoken` (`o200k_base`) for BPE token measurements.
+- USD savings estimates use static per-million-token rates; verify current rates on each provider's pricing page.
+- Watch/follow commands (`watch`, `--watch`, `tail -f`, `docker logs -f`) stream raw output directly so they never hang.
+- Verification uses a **Blood-inspired** workflow (seeded `fast-check` model tests, injectable `env.ts`, Stryker baseline) — not verified with the Blood compiler.
+
+---
+
 ## Prerequisites
 
 - **Node.js `>= 22.12.0`** (enforced at startup in `src/cli.ts`)
@@ -150,7 +159,7 @@ pm2 start ecosystem.config.cjs
 
 ## Deploying to GitHub
 
-Use the included release scripts to verify, build, commit, tag `v1.0.2`, push `main`, and publish the GitHub Release:
+Use the included release scripts to verify, build, commit, tag `v1.1.0`, push `main`, and publish the GitHub Release:
 
 ```powershell
 # Windows PowerShell

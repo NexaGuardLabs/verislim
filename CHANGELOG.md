@@ -2,6 +2,17 @@
 
 All notable changes to **VeriSlim** will be documented in this file.
 
+## [1.1.0] - 2027-01-02
+
+### Added
+- **Middle Error Retention & Sandbox Handle**: `filterCliOutput` preserves middle `error`/`fail`/`warn` lines with context within `maxLines`/`maxChars` and reports `omittedMatches`; `verislim run` saves full untrimmed output to the SQLite sandbox (respecting `REDACT_PII=true`) and prints a retrievable handle (`verislim sandbox <handleId> [keyword|--lines a-b]`).
+- **CLI Resilience**: Added `--raw` flag, verbose flag detection (`-v`, `--verbose`, `--debug`), non-hanging pass-through for watch/follow commands, `ENOBUFS` buffer-limit handling, and raw fallback with preserved exit codes if filtering fails.
+- **Real Tokenizer & Task-Success Benchmark**: `scripts/benchmark.ts` now uses `js-tiktoken` (`o200k_base`) alongside the fast heuristic and measures task success + extra `sandbox_query` re-read turns.
+- **Verification**: Added injectable `src/core/env.ts` (`Clock`, `PiiRedactor`), seeded `fast-check` model tests, and `verify = tsc --noEmit && vitest run && npm run build && node dist/cli.js --help` (Blood-inspired verification workflow).
+
+### Fixed
+- **Lossless TOON Table Encoding**: `encodeToon` now keeps `"true"`/true, `"false"`/false, `"1"`/1, and `"null"`/null distinct, with `decodeToonTable` round-trip tests.
+
 ## [1.0.2] - 2027-01-02
 
 ### Fixed
