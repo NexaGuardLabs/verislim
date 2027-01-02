@@ -24,6 +24,12 @@ import { closeDefaultDb } from "./core/db.js";
 import { getSavingsReport, recordSavings } from "./core/token-meter.js";
 import { startMcpServer } from "./mcp/mcp-server.js";
 
+function quoteWinArg(arg: string): string {
+  if (arg.length === 0) return '""';
+  if (!/[\s"&|<>()^%!;,=]/.test(arg)) return arg;
+  return `"${arg.replace(/"/g, '\\"')}"`;
+}
+
 function printUsage(): void {
   console.log(`VeriSlim v1.0.1 — AI Token-Saving Proxy & Context Engine
 
@@ -84,11 +90,20 @@ async function main(): Promise<void> {
     }
 
     const fullCommand = commandParts.join(" ");
-    const proc = spawnSync(fullCommand, {
-      shell: true,
-      encoding: "utf8",
-      maxBuffer: 20 * 1024 * 1024,
-    });
+    // Several arguments are passed through unchanged, without a shell.
+    // One argument is a shell command line. Windows keeps the shell so
+    // that .cmd shims such as npm still start, quoting individual args.
+    const options = { encoding: "utf8" as const, maxBuffer: 20 * 1024 * 1024 };
+    const [file = "", ...rest] = commandParts;
+    const proc =
+      commandParts.length === 1
+        ? spawnSync(fullCommand, { ...options, shell: true })
+        : process.platform === "win32"
+          ? spawnSync(commandParts.map(quoteWinArg).join(" "), { ...options, shell: true })
+          : spawnSync(file, rest, options);
+    if (proc.error) {
+      console.error(`[VeriSlim] Could not run command: ${proc.error.message}`);
+    }
 
     const combined = `${proc.stdout ?? ""}${proc.stderr ? `\n${proc.stderr}` : ""}`.trimEnd();
     const filtered = filterCliOutput(fullCommand, combined);

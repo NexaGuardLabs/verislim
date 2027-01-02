@@ -9,27 +9,28 @@ function cli(...args: string[]) {
     encoding: "utf8",
     env: { ...process.env, VERISLIM_DB_PATH: ":memory:" },
   });
-  return `${res.stdout ?? ""}${res.stderr ?? ""}`;
+  return {
+    status: res.status,
+    output: `${res.stdout ?? ""}${res.stderr ?? ""}`,
+  };
 }
 
 it("prints usage with the real command names when invoked with no arguments", () => {
-  const out = cli();
-  expect(out).toContain("VeriSlim v1.0.1");
-  expect(out).toContain("verislim serve");
-  expect(out).toContain("verislim mcp");
-  expect(out).toContain("verislim run --");
-  expect(out).toContain("verislim stats");
+  const { output } = cli();
+  expect(output).toContain("VeriSlim v1.0.1");
+  expect(output).toContain("verislim serve");
+  expect(output).toContain("verislim mcp");
+  expect(output).toContain("verislim run --");
+  expect(output).toContain("verislim stats");
 }, 15000);
 
 it("prints usage when asked for --help", () => {
-  const out = cli("--help");
-  expect(out).toContain("Usage:");
-  expect(out).toContain("verislim serve");
+  const { output } = cli("--help");
+  expect(output).toContain("Usage:");
+  expect(output).toContain("verislim serve");
 }, 15000);
 
 it("run filters noisy output, keeps error lines, and reports a savings line", () => {
-  // Use a temp .mjs file so `verislim run` (which joins args and passes them to
-  // the platform shell) doesn't hit /bin/sh syntax errors on unquoted parens.
   const scriptPath = join(tmpdir(), `verislim-cli-test-${process.pid}.mjs`);
   writeFileSync(
     scriptPath,
@@ -40,13 +41,36 @@ it("run filters noisy output, keeps error lines, and reports a savings line", ()
     "utf8",
   );
   try {
-    const out = cli("run", "--", "node", scriptPath);
-    // The savings report is printed to stderr by the `run` command.
-    expect(out).toContain("[VeriSlim]");
-    expect(out).toContain("tokens");
-    // The filtered output keeps the error line (error lines are preserved).
-    expect(out).toContain("ERROR:something_failed");
+    const { status, output } = cli("run", "--", "node", scriptPath);
+    expect(status).toBe(0);
+    expect(output).toContain("[VeriSlim]");
+    expect(output).toContain("tokens");
+    expect(output).toContain("ERROR:something_failed");
   } finally {
     rmSync(scriptPath, { force: true });
   }
+}, 30000);
+
+it("run passes arguments with spaces and brackets", () => {
+  const { status, output } = cli(
+    "run",
+    "--",
+    "node",
+    "-e",
+    "console.log('hello (world) [ok]')",
+  );
+  expect(status).toBe(0);
+  expect(output).toContain("hello (world) [ok]");
+}, 30000);
+
+it("run executes a single piped command via shell", () => {
+  const { status, output } = cli("run", "--", "echo hello_pipe | node -e \"let s='';process.stdin.on('data',d=>s+=d);process.stdin.on('end',()=>console.log(s.trim().toUpperCase()))\"");
+  expect(status).toBe(0);
+  expect(output).toContain("HELLO_PIPE");
+}, 30000);
+
+it("run executes npm --version", () => {
+  const { status, output } = cli("run", "--", "npm", "--version");
+  expect(status).toBe(0);
+  expect(output).toMatch(/\d+\.\d+\.\d+/);
 }, 30000);
