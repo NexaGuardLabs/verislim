@@ -20,7 +20,7 @@ it("prints usage with the real command names when invoked with no arguments", ()
   expect(output).toContain("VeriSlim v1.0.2");
   expect(output).toContain("verislim serve");
   expect(output).toContain("verislim mcp");
-  expect(output).toContain("verislim run --");
+  expect(output).toContain("verislim run [--raw] --");
   expect(output).toContain("verislim stats");
 }, 30000);
 

@@ -1,6 +1,7 @@
 import type Database from "better-sqlite3";
 import crypto from "node:crypto";
 import { getDb } from "./db.js";
+import { redactPii } from "./memory-engine.js";
 import { estimateTokens } from "./token-meter.js";
 import type { SandboxQueryInputType, SandboxStoreInputType } from "../contracts/schemas.js";
 
@@ -48,14 +49,18 @@ function purgeExpiredBlobs(db: Database.Database): void {
 export function storeInSandbox(
   input: SandboxStoreInputType,
   customDb?: Database.Database,
+  options?: { redactPii?: boolean },
 ): SandboxStoreResult {
   const db = getDb(customDb);
   purgeExpiredBlobs(db);
 
+  const shouldRedact = options?.redactPii ?? process.env.REDACT_PII === "true";
+  const safeText = shouldRedact ? redactPii(input.rawText) : input.rawText;
+
   const handleId = `sb_${crypto.randomBytes(6).toString("hex")}`;
-  const lines = input.rawText.split(/\r?\n/);
+  const lines = safeText.split(/\r?\n/);
   const lineCount = lines.length;
-  const rawTokens = estimateTokens(input.rawText);
+  const rawTokens = estimateTokens(safeText);
   const preview = lines.slice(0, input.summaryLines).join("\n");
   const previewTokens = estimateTokens(preview);
   const savedTokens = Math.max(0, rawTokens - previewTokens);
@@ -72,7 +77,7 @@ export function storeInSandbox(
   `);
 
   const tx = db.transaction(() => {
-    insertBlob.run(handleId, input.source, input.rawText, lineCount, rawTokens, expiresAt, now);
+    insertBlob.run(handleId, input.source, safeText, lineCount, rawTokens, expiresAt, now);
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i] ?? "";
       if (line.trim().length > 0) {
@@ -91,6 +96,34 @@ export function storeInSandbox(
     previewTokens,
     savedTokens,
   };
+}
+
+export function readSandboxLines(
+  handleId: string,
+  startLine = 1,
+  endLine = 50,
+  customDb?: Database.Database,
+): { handleId: string; totalLines: number; matches: SandboxMatch[] } {
+  const db = getDb(customDb);
+  purgeExpiredBlobs(db);
+
+  const blob = db
+    .prepare("SELECT handle_id, raw_text FROM sandbox_blobs WHERE handle_id = ?")
+    .get(handleId) as { handle_id: string; raw_text: string } | undefined;
+
+  if (!blob) {
+    throw new Error(`Sandbox handle not found or expired: ${handleId}`);
+  }
+
+  const lines = blob.raw_text.split(/\r?\n/);
+  const from = Math.max(1, Math.floor(startLine));
+  const to = Math.min(lines.length, Math.max(from, Math.floor(endLine)));
+  const matches: SandboxMatch[] = [];
+  for (let i = from; i <= to; i += 1) {
+    matches.push({ lineNo: i, content: lines[i - 1] ?? "" });
+  }
+
+  return { handleId, totalLines: lines.length, matches };
 }
 
 function buildSafeFtsQuery(keyword: string): string {
