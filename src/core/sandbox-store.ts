@@ -1,9 +1,13 @@
 import type Database from "better-sqlite3";
 import crypto from "node:crypto";
 import { getDb } from "./db.js";
+import { SystemClock, type Clock, type PiiRedactor } from "./env.js";
 import { redactPii } from "./memory-engine.js";
 import { estimateTokens } from "./token-meter.js";
 import type { SandboxQueryInputType, SandboxStoreInputType } from "../contracts/schemas.js";
+
+const DEFAULT_CLOCK = new SystemClock();
+const DEFAULT_REDACTOR: PiiRedactor = { redact: redactPii };
 
 export interface SandboxStoreResult {
   handleId: string;
@@ -27,8 +31,8 @@ export interface SandboxQueryResult {
   returnedTokens: number;
 }
 
-function purgeExpiredBlobs(db: Database.Database): void {
-  const now = Date.now();
+function purgeExpiredBlobs(db: Database.Database, clock: Clock = DEFAULT_CLOCK): void {
+  const now = clock.now();
   const expired = db
     .prepare("SELECT handle_id FROM sandbox_blobs WHERE expires_at <= ?")
     .all(now) as { handle_id: string }[];
@@ -49,13 +53,15 @@ function purgeExpiredBlobs(db: Database.Database): void {
 export function storeInSandbox(
   input: SandboxStoreInputType,
   customDb?: Database.Database,
-  options?: { redactPii?: boolean },
+  options?: { redactPii?: boolean; clock?: Clock; redactor?: PiiRedactor },
 ): SandboxStoreResult {
   const db = getDb(customDb);
-  purgeExpiredBlobs(db);
+  const clock = options?.clock ?? DEFAULT_CLOCK;
+  const redactor = options?.redactor ?? DEFAULT_REDACTOR;
+  purgeExpiredBlobs(db, clock);
 
   const shouldRedact = options?.redactPii ?? process.env.REDACT_PII === "true";
-  const safeText = shouldRedact ? redactPii(input.rawText) : input.rawText;
+  const safeText = shouldRedact ? redactor.redact(input.rawText) : input.rawText;
 
   const handleId = `sb_${crypto.randomBytes(6).toString("hex")}`;
   const lines = safeText.split(/\r?\n/);
@@ -64,7 +70,7 @@ export function storeInSandbox(
   const preview = lines.slice(0, input.summaryLines).join("\n");
   const previewTokens = estimateTokens(preview);
   const savedTokens = Math.max(0, rawTokens - previewTokens);
-  const now = Date.now();
+  const now = clock.now();
   const expiresAt = now + input.ttlSeconds * 1000;
 
   const insertBlob = db.prepare(`
@@ -103,9 +109,10 @@ export function readSandboxLines(
   startLine = 1,
   endLine = 50,
   customDb?: Database.Database,
+  options?: { clock?: Clock },
 ): { handleId: string; totalLines: number; matches: SandboxMatch[] } {
   const db = getDb(customDb);
-  purgeExpiredBlobs(db);
+  purgeExpiredBlobs(db, options?.clock ?? DEFAULT_CLOCK);
 
   const blob = db
     .prepare("SELECT handle_id, raw_text FROM sandbox_blobs WHERE handle_id = ?")
@@ -138,9 +145,10 @@ function buildSafeFtsQuery(keyword: string): string {
 export function querySandbox(
   input: SandboxQueryInputType,
   customDb?: Database.Database,
+  options?: { clock?: Clock },
 ): SandboxQueryResult {
   const db = getDb(customDb);
-  purgeExpiredBlobs(db);
+  purgeExpiredBlobs(db, options?.clock ?? DEFAULT_CLOCK);
 
   const blob = db
     .prepare("SELECT handle_id, raw_text FROM sandbox_blobs WHERE handle_id = ?")
