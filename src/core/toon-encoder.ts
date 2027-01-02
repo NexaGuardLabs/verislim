@@ -2,6 +2,8 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+const NUMERIC_LITERAL_REGEX = /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
+
 function escapeToonScalar(value: unknown): string {
   if (value === null) return "null";
   if (value === undefined) return "";
@@ -9,13 +11,100 @@ function escapeToonScalar(value: unknown): string {
     return String(value);
   }
   if (typeof value === "string") {
-    if (value === "") return '""';
-    if (/[|\r\n]/.test(value) || /^\s|\s$/.test(value)) {
+    if (
+      value === "" ||
+      value === "true" ||
+      value === "false" ||
+      value === "null" ||
+      NUMERIC_LITERAL_REGEX.test(value) ||
+      value.startsWith('"') ||
+      value.endsWith('"') ||
+      /[|\r\n]/.test(value) ||
+      /^\s|\s$/.test(value)
+    ) {
       return JSON.stringify(value);
     }
     return value;
   }
   return JSON.stringify(value);
+}
+
+function splitUnquotedPipes(line: string): string[] {
+  const cells: string[] = [];
+  let current = "";
+  let inQuotes = false;
+  let escaped = false;
+
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i] ?? "";
+    if (escaped) {
+      current += ch;
+      escaped = false;
+      continue;
+    }
+    if (ch === "\\" && inQuotes) {
+      current += ch;
+      escaped = true;
+      continue;
+    }
+    if (ch === '"') {
+      inQuotes = !inQuotes;
+      current += ch;
+      continue;
+    }
+    if (ch === "|" && !inQuotes) {
+      cells.push(current);
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  cells.push(current);
+  return cells;
+}
+
+export function decodeToonScalar(cell: string): unknown {
+  if (cell === "null") return null;
+  if (cell === "true") return true;
+  if (cell === "false") return false;
+  if (cell === "") return undefined;
+  if (cell.startsWith('"') && cell.endsWith('"')) {
+    try {
+      return JSON.parse(cell);
+    } catch {
+      return cell;
+    }
+  }
+  if (NUMERIC_LITERAL_REGEX.test(cell)) {
+    return Number(cell);
+  }
+  return cell;
+}
+
+export function decodeToonTable(toon: string): Record<string, unknown>[] {
+  const lines = toon
+    .split(/\r?\n/)
+    .map((l) => l.trimStart())
+    .filter((l) => l.length > 0);
+  if (lines.length === 0) return [];
+  const header = lines[0] ?? "";
+  if (!header.startsWith("cols: ")) {
+    throw new Error("Expected TOON table header starting with 'cols: '");
+  }
+  const keys = header.slice("cols: ".length).split("|");
+  const rows: Record<string, unknown>[] = [];
+  for (let i = 1; i < lines.length; i += 1) {
+    const cells = splitUnquotedPipes(lines[i] ?? "");
+    const obj: Record<string, unknown> = {};
+    for (let k = 0; k < keys.length; k += 1) {
+      const key = keys[k];
+      if (key !== undefined) {
+        obj[key] = decodeToonScalar(cells[k] ?? "");
+      }
+    }
+    rows.push(obj);
+  }
+  return rows;
 }
 
 function isUniformObjectArray(arr: unknown[]): arr is Record<string, unknown>[] {
