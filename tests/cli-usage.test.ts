@@ -17,7 +17,7 @@ function cli(...args: string[]) {
 
 it("prints usage with the real command names when invoked with no arguments", () => {
   const { output } = cli();
-  expect(output).toContain("VeriSlim v1.0.2");
+  expect(output).toContain("VeriSlim v1.1.0");
   expect(output).toContain("verislim serve");
   expect(output).toContain("verislim mcp");
   expect(output).toContain("verislim run [--raw] --");

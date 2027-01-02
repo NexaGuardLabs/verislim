@@ -55,7 +55,7 @@ export function hasVerboseFlag(commandParts: string[]): boolean {
 }
 
 function printUsage(): void {
-  console.log(`VeriSlim v1.0.2 — AI Token-Saving Proxy & Context Engine
+  console.log(`VeriSlim v1.1.0 — AI Token-Saving Proxy & Context Engine
 
 Usage:
   verislim serve                            Start REST API server (default PORT=3460)
